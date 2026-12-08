@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start IFC Tauri with Wayland-specific environment variables
+# Start IFC24 with Wayland-specific environment variables
 # These fix the GDK BadMatch protocol error on KDE/Wayland
 export GDK_BACKEND=x11
 export GSK_RENDERER=ng

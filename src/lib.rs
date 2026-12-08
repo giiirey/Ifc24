@@ -70,7 +70,7 @@ pub fn run() {
         )
         .init();
 
-    info!("IFC Tauri starting");
+    info!("IFC24 starting");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

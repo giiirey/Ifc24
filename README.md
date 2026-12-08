@@ -18,18 +18,18 @@ A desktop application for opening and exploring IFC (Industry Foundation Classes
 ```
 ┌─────────────────────────────────────────────────────┐
 │  Front end (React 19 + TypeScript + Vite)           │
-│  • 3D viewer (three / @react-three/fiber)          │
-│  • entity tree, search & filters, properties panel │
-│  • state management (zustand)                      │
+│  • 3D viewer (three / @react-three/fiber)           │
+│  • entity tree, search & filters, properties panel  │
+│  • state management (zustand)                       │
 ├─────────────────────────────────────────────────────┤
-│  Tauri IPC (commands)                              │
+│  Tauri IPC (commands)                               │
 ├─────────────────────────────────────────────────────┤
-│  Back end (Rust)                                   │
+│  Back end (Rust)                                    │
 │  • IfcOpenShell (C++) via bindgen FFI               │
-│  • IFC parsing, hierarchy building, geometry       │
-│    extraction, placement resolution, bounding boxes│
-│  • entity index (.idx files)                       │
-│  • geometry cache                                  │
+│  • IFC parsing, hierarchy building, geometry        │
+│    extraction, placement resolution, bounding boxes │
+│  • entity index (.idx files)                        │
+│  • geometry cache                                   │
 └─────────────────────────────────────────────────────┘
 ```
 

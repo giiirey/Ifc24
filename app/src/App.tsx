@@ -131,7 +131,7 @@ function App() {
       <div className="app-sidebar">
         <div className="sidebar-header">
           <h1 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-            IFC Tauri
+            IFC24
           </h1>
         </div>
 
