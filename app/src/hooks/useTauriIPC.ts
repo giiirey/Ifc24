@@ -35,11 +35,122 @@ export interface MeshData {
   bbox: { min: [number, number, number]; max: [number, number, number] };
 }
 
+/** Display unit resolved from the IFC project unit assignment or an explicit unit. */
+export interface UnitInfo {
+  unit_type: string;
+  symbol: string;
+  si_factor: number;
+  name?: string | null;
+  prefix?: string | null;
+}
+
 /** Property set or quantity attached via IfcRelDefinesByProperties. */
 export interface PropertySetData {
   name: string;
   definition_type: string;
-  properties: { name: string; value: string }[];
+  properties: PropertyData[];
+}
+
+export interface PropertyData {
+  name: string;
+  value: string;
+  value_type?: string;
+  numeric?: number | null;
+  unit?: UnitInfo | null;
+  children?: PropertyData[];
+}
+
+export interface MeasureValue {
+  raw: string;
+  numeric?: number | null;
+  unit?: UnitInfo | null;
+}
+
+export interface EntityRef {
+  id: number;
+  ifc_type: string;
+  name: string;
+}
+
+export interface EntityAttribute {
+  name: string;
+  value: string;
+  value_type?: string;
+  unit?: UnitInfo | null;
+}
+
+export interface EntityInfo {
+  id: number;
+  ifc_type: string;
+  global_id: string;
+  name?: string | null;
+  description?: string | null;
+  object_type?: string | null;
+  tag?: string | null;
+  predefined_type?: string | null;
+  attributes: EntityAttribute[];
+}
+
+export interface TypeObjectInfo {
+  entity: EntityInfo;
+  property_sets: PropertySetData[];
+}
+
+export interface MaterialLayer {
+  name: string;
+  thickness?: MeasureValue | null;
+  category?: string | null;
+  is_ventilated?: boolean | null;
+}
+
+export interface MaterialInfo {
+  name: string;
+  kind: string;
+  category?: string | null;
+  description?: string | null;
+  layers: MaterialLayer[];
+  profiles: string[];
+  constituents: string[];
+}
+
+export interface ClassificationInfo {
+  id: number;
+  identification?: string | null;
+  name?: string | null;
+  source?: string | null;
+  edition?: string | null;
+  edition_date?: string | null;
+  location?: string | null;
+  description?: string | null;
+  classification?: string | null;
+}
+
+export interface RelationGroup {
+  kind: string;
+  label: string;
+  entities: EntityRef[];
+}
+
+export interface PlacementInfo {
+  placement_id: number;
+  local_origin: [number, number, number];
+  world_origin: [number, number, number];
+  axis: [number, number, number];
+  ref_direction: [number, number, number];
+  world_matrix: number[];
+}
+
+export interface EntityDetails {
+  entity: EntityInfo;
+  project_units: UnitInfo[];
+  property_sets: PropertySetData[];
+  type_object?: TypeObjectInfo | null;
+  materials: MaterialInfo[];
+  classifications: ClassificationInfo[];
+  relations: RelationGroup[];
+  placement?: PlacementInfo | null;
+  spatial_path: EntityRef[];
+  warning?: string | null;
 }
 
 /**
@@ -217,6 +328,160 @@ async function mockInvoke(_command: string, _args?: unknown): Promise<unknown> {
         },
       ];
     }
+    case 'get_entity_details': {
+      const id = args && typeof args.entity_id === 'number' ? args.entity_id : null;
+      const ent = mockEntities.find(e => e.id === id) || mockEntities[4];
+      const typeStr = typeof ent.ifc_type === 'string' ? ent.ifc_type : (ent.ifc_type as any).name || 'Unknown';
+      const mm = { unit_type: 'LENGTHUNIT', symbol: 'mm', si_factor: 0.001, name: 'METRE', prefix: 'MILLI' };
+      const m2 = { unit_type: 'AREAUNIT', symbol: 'm²', si_factor: 1, name: 'SQUARE_METRE', prefix: null };
+      const m3 = { unit_type: 'VOLUMEUNIT', symbol: 'm³', si_factor: 1, name: 'CUBIC_METRE', prefix: null };
+      const deg = { unit_type: 'PLANEANGLEUNIT', symbol: '°', si_factor: 0.0174532925199433, name: 'DEGREE', prefix: null };
+      const isWall = typeStr === 'IfcWall';
+      const storey = mockEntities[3];
+      const propertySets: PropertySetData[] = isWall ? [
+        {
+          name: 'Pset_WallCommon',
+          definition_type: 'IfcPropertySet',
+          properties: [
+            { name: 'Reference', value: 'W-001', value_type: 'IfcIdentifier', unit: null, children: [] },
+            { name: 'LoadBearing', value: 'True', value_type: 'IfcBoolean', unit: null, children: [] },
+            { name: 'IsExternal', value: 'True', value_type: 'IfcBoolean', unit: null, children: [] },
+            { name: 'FireRating', value: '60', value_type: 'IfcLabel', unit: null, children: [] },
+            { name: 'ThermalTransmittance', value: '0.24', value_type: 'IfcThermalTransmittanceMeasure', unit: null, children: [] },
+            { name: 'WallThickness', value: '300', value_type: 'IfcLengthMeasure', numeric: 300, unit: mm, children: [] },
+          ],
+        },
+        {
+          name: 'Wall_Qto',
+          definition_type: 'IfcElementQuantity',
+          properties: [
+            { name: 'Length', value: '12500', value_type: 'IfcQuantityLength', numeric: 12500, unit: mm, children: [] },
+            { name: 'Height', value: '3000', value_type: 'IfcQuantityLength', numeric: 3000, unit: mm, children: [] },
+            { name: 'Width', value: '300', value_type: 'IfcQuantityLength', numeric: 300, unit: mm, children: [] },
+            { name: 'Area', value: '37.5', value_type: 'IfcQuantityArea', numeric: 37.5, unit: m2, children: [] },
+            { name: 'Volume', value: '11.25', value_type: 'IfcQuantityVolume', numeric: 11.25, unit: m3, children: [] },
+          ],
+        },
+      ] : [
+        {
+          name: `Pset_${typeStr.replace('Ifc', '')}Common`,
+          definition_type: 'IfcPropertySet',
+          properties: [
+            { name: 'Reference', value: `${typeStr.slice(-4)}-001`, value_type: 'IfcIdentifier', unit: null, children: [] },
+            { name: 'FireRating', value: '60', value_type: 'IfcLabel', unit: null, children: [] },
+          ],
+        },
+        {
+          name: `${typeStr.replace('Ifc', '')}_Qto`,
+          definition_type: 'IfcElementQuantity',
+          properties: [
+            { name: 'Volume', value: '1.25', value_type: 'IfcQuantityVolume', numeric: 1.25, unit: m3, children: [] },
+            { name: 'Area', value: '2.4', value_type: 'IfcQuantityArea', numeric: 2.4, unit: m2, children: [] },
+          ],
+        },
+      ];
+      return {
+        entity: {
+          id: ent.id,
+          ifc_type: typeStr,
+          global_id: ent.global_id,
+          name: ent.name ?? null,
+          description: ent.description ?? null,
+          object_type: isWall ? 'Standard' : null,
+          tag: isWall ? 'W-001' : null,
+          predefined_type: isWall ? 'SHEAR' : null,
+          attributes: ent.attributes.map(([name, value]) => ({
+            name,
+            value,
+            value_type: name === 'GlobalId' ? 'IfcGloballyUniqueId' : name === 'Name' ? 'IfcLabel' : '',
+            unit: null,
+          })),
+        },
+        project_units: [mm, m2, m3, deg],
+        property_sets: propertySets,
+        type_object: isWall ? {
+          entity: {
+            id: 1005,
+            ifc_type: 'IfcWallType',
+            global_id: '2WallType000000000001',
+            name: 'Standard Wall',
+            description: null,
+            object_type: null,
+            tag: null,
+            predefined_type: 'STANDARD',
+            attributes: [
+              { name: 'GlobalId', value: '2WallType000000000001', value_type: 'IfcGloballyUniqueId', unit: null },
+              { name: 'Name', value: 'Standard Wall', value_type: 'IfcLabel', unit: null },
+              { name: 'PredefinedType', value: 'STANDARD', value_type: 'IfcWallTypeEnum', unit: null },
+            ],
+          },
+          property_sets: [
+            {
+              name: 'Pset_WallTypeCommon',
+              definition_type: 'IfcPropertySet',
+              properties: [
+                { name: 'Reference', value: 'WT-01', value_type: 'IfcIdentifier', unit: null, children: [] },
+                { name: 'IsExternal', value: 'True', value_type: 'IfcBoolean', unit: null, children: [] },
+              ],
+            },
+          ],
+        } : null,
+        materials: isWall ? [
+          {
+            name: 'Wall - 300 mm',
+            kind: 'IfcMaterialLayerSetUsage',
+            category: null,
+            description: null,
+            layers: [
+              { name: 'Brick', thickness: { raw: '200', numeric: 200, unit: mm }, category: 'Masonry', is_ventilated: false },
+              { name: 'Insulation', thickness: { raw: '80', numeric: 80, unit: mm }, category: 'Insulation', is_ventilated: false },
+              { name: 'Plaster', thickness: { raw: '20', numeric: 20, unit: mm }, category: 'Finish', is_ventilated: false },
+            ],
+            profiles: [],
+            constituents: [],
+          },
+        ] : [],
+        classifications: isWall ? [
+          {
+            id: 2001,
+            identification: '21.12',
+            name: 'SPOUWWANDEN',
+            source: 'NL/SfB',
+            edition: '4 cijfers',
+            edition_date: '2014-01-01',
+            location: null,
+            description: null,
+            classification: 'NL/SfB (4 cijfers)',
+          },
+        ] : [],
+        relations: isWall ? [
+          { kind: 'Spatial', label: 'Contained in', entities: [{ id: storey.id, ifc_type: 'IfcBuildingStorey', name: storey.name || 'Ground Floor' }] },
+          { kind: 'Type', label: 'Type', entities: [{ id: 1005, ifc_type: 'IfcWallType', name: 'Standard Wall' }] },
+          { kind: 'Connects Path Elements', label: 'Connects Path Elements', entities: [
+            { id: 6, ifc_type: 'IfcWall', name: 'Wall - Inner' },
+            { id: 7, ifc_type: 'IfcWall', name: 'Wall - Side' },
+          ] },
+        ] : [
+          { kind: 'Spatial', label: 'Contained in', entities: [{ id: storey.id, ifc_type: 'IfcBuildingStorey', name: storey.name || 'Ground Floor' }] },
+        ],
+        placement: {
+          placement_id: 3000 + ent.id,
+          local_origin: [0, 0, 0],
+          world_origin: [1200, 4500, 3000],
+          axis: [0, 0, 1],
+          ref_direction: [1, 0, 0],
+          world_matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1200, 4500, 3000, 1],
+        },
+        spatial_path: [
+          { id: 1, ifc_type: 'IfcProject', name: 'Mock Building Project' },
+          { id: 2, ifc_type: 'IfcSite', name: 'Default Site' },
+          { id: 3, ifc_type: 'IfcBuilding', name: 'Mock Building' },
+          { id: storey.id, ifc_type: 'IfcBuildingStorey', name: storey.name || 'Ground Floor' },
+          { id: ent.id, ifc_type: typeStr, name: ent.name || `#${ent.id}` },
+        ],
+        warning: null,
+      };
+    }
     case 'search_entities':
       return mockEntities.map(e => e.id);
     case 'get_all_entity_ids':
@@ -299,6 +564,7 @@ export function useTauriIPC() {
     getEntityCount: () => tauriInvoke<number>('get_entity_count'),
     getEntityById: (id: number) => tauriInvoke<EntitySnapshot>('get_entity_by_id', { entity_id: id }),
     getEntityPropertySets: (id: number) => tauriInvoke<PropertySetData[]>('get_entity_property_sets', { entity_id: id }),
+    getEntityDetails: (id: number) => tauriInvoke<EntityDetails>('get_entity_details', { entity_id: id }),
     getHierarchyRoot: () => tauriInvoke<TreeNodeData | null>('get_hierarchy_root'),
     getChildren: (parentId: number) => tauriInvoke<TreeNodeData[]>('get_children', { entity_id: parentId }),
     searchEntities: (query: string) => tauriInvoke<number[]>('search_entities', { query }),

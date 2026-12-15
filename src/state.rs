@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use crate::models::{EntitySnapshot, TreeNode};
+use crate::models::{EntityDetails, EntitySnapshot, TreeNode};
 
 pub struct ModelState {
     pub entities: HashMap<u64, EntitySnapshot>,
@@ -8,6 +8,7 @@ pub struct ModelState {
     pub model_path: Option<String>,
     pub mesh_cache: HashMap<u64, Vec<crate::models::MeshData>>,
     pub property_sets_cache: HashMap<u64, Vec<crate::models::PropertySet>>,
+    pub entity_details_cache: HashMap<u64, EntityDetails>,
     pub ifc_model: Option<crate::services::ifc_openshell::IfcModelWrapper>,
 }
 
@@ -19,6 +20,7 @@ impl ModelState {
             model_path: None,
             mesh_cache: HashMap::new(),
             property_sets_cache: HashMap::new(),
+            entity_details_cache: HashMap::new(),
             ifc_model: None,
         }
     }
@@ -29,6 +31,7 @@ impl ModelState {
         self.model_path = None;
         self.mesh_cache.clear();
         self.property_sets_cache.clear();
+        self.entity_details_cache.clear();
         self.ifc_model = None;
     }
 }
