@@ -1,0 +1,233 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-22.04
+            artifact: IFC24-linux
+          - name: Windows x64
+            os: windows-latest
+            artifact: IFC24-windows
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Tauri CLI
+        run: npm install --global @tauri-apps/cli@2.11.2
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            pkg-config \
+            file \
+            wget \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libxdo-dev
+
+      - name: Setup conda environment (Linux)
+        if: runner.os == 'Linux'
+        id: micromamba_linux
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: ifcenv
+          cache-downloads: true
+          cache-environment: true
+          create-args: >-
+            python=3.12
+            ifcopenshell=0.8.5
+            occt=*=*novtk*
+            cxx-compiler
+            cmake
+            ninja
+            libboost-devel
+            eigen
+            cgal-cpp
+            libxml2
+            rocksdb
+            zstd
+            mpfr
+            gmp
+            hdf5
+
+      - name: Setup conda environment (Windows)
+        if: runner.os == 'Windows'
+        id: micromamba_windows
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: ifcenv
+          cache-downloads: true
+          cache-environment: true
+          create-args: >-
+            python=3.12
+            ifcopenshell=0.8.5
+            occt=*=*novtk*
+            libboost-devel
+            eigen
+            cgal-cpp
+            libxml2
+            rocksdb
+            zstd
+            mpfr
+            gmp
+            hdf5
+
+      - name: Configure Linux build environment
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          PREFIX="${{ steps.micromamba_linux.outputs.environment-path }}"
+          echo "CONDA_PREFIX=$PREFIX" >> "$GITHUB_ENV"
+          echo "IFCOPENSHELL_ROOT=$PREFIX" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$PREFIX" >> "$GITHUB_ENV"
+
+      - name: Configure Windows build environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = "${{ steps.micromamba_windows.outputs.environment-path }}"
+          "CONDA_PREFIX=$prefix" >> $env:GITHUB_ENV
+          "IFCOPENSHELL_ROOT=$prefix\Library" >> $env:GITHUB_ENV
+          "CMAKE_PREFIX_PATH=$prefix\Library" >> $env:GITHUB_ENV
+
+      - name: Enable MSVC developer environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build release binary (Linux)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: tauri build --no-bundle
+
+      - name: Stage IfcOpenShell runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: scripts/stage_linux_libs.sh target/release/libifc_wrapper.so runtime-libs/linux
+
+      - name: Build AppImage (Linux)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: scripts/build_linux_appimage.sh runtime-libs/linux
+
+      - name: Package portable tar.gz (Linux)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: scripts/package_linux_targz.sh
+
+      - name: Verify Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: scripts/verify_linux_appimage.sh dist/IFC24-*-linux-x86_64.AppImage tests/fixtures/minimal.ifc
+
+      - name: Verify Linux tar.gz
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: scripts/verify_linux_targz.sh dist/IFC24-*-linux-x86_64.tar.gz tests/fixtures/minimal.ifc
+
+      - name: Build release binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tauri build --no-bundle
+
+      - name: Stage IfcOpenShell runtime libraries (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/stage_windows_libs.ps1 -WrapperDll target/release/ifc_wrapper.dll -Exe target/release/ifctauri.exe -OutputDir runtime-libs/windows
+
+      - name: Package Windows ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package_windows.ps1 -Exe target/release/ifctauri.exe -RuntimeLibs runtime-libs/windows -OutputDir dist
+
+      - name: Verify Windows ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -LiteralPath dist -Filter 'IFC24-*-windows-x64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'Windows ZIP was not created' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'ifc24-win-smoke'
+          if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $tmp -Force
+          $exe = Get-ChildItem -LiteralPath $tmp -Recurse -Filter 'IFC24.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'IFC24.exe not found in ZIP' }
+          $fixture = (Resolve-Path -LiteralPath 'tests/fixtures/minimal.ifc').Path
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & $exe.FullName --ifc-self-test $fixture
+          if ($LASTEXITCODE -ne 0) { throw "Windows self-test failed with exit code $LASTEXITCODE" }
+
+      - name: Upload Linux artifacts
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/IFC24-*-linux-x86_64.AppImage
+            dist/IFC24-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+      - name: Upload Windows artifacts
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/IFC24-*-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

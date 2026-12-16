@@ -1,7 +1,6 @@
 # Rust
 /target
 **/*.rs.bk
-Cargo.lock
 
 # Dependencies
 **/node_modules
@@ -11,6 +10,8 @@ Cargo.lock
 # Build artifacts
 /dist
 /build
+/runtime-libs
+/release-assets
 
 # IDE
 .idea/

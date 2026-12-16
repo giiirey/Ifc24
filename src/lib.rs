@@ -6,6 +6,35 @@ pub mod services;
 pub mod state;
 mod commands;
 
+/// Headless check that the bundled IfcOpenShell can parse a model and mesh it.
+/// Used by CI smoke tests for packaged Windows/Linux artifacts.
+pub fn ifc_self_test(path: &str) -> Result<String, String> {
+    use services::ifc_openshell::IfcModelWrapper;
+
+    let model = IfcModelWrapper::open(path)?;
+    let entity_count = model.entity_count();
+    if entity_count <= 0 {
+        return Err(format!(
+            "IfcOpenShell returned {entity_count} entities (stub build or failed parse)"
+        ));
+    }
+
+    let geometry = model.extract_all_geometry()?;
+    if geometry.is_empty() {
+        return Err("IfcOpenShell returned no geometry".to_string());
+    }
+
+    let vertex_count: usize = geometry.iter().map(|mesh| mesh.vertices.len()).sum();
+    if vertex_count == 0 {
+        return Err("IfcOpenShell returned geometry without vertices".to_string());
+    }
+
+    Ok(format!(
+        "IfcOpenShell self-test OK: {entity_count} entities, {} geometries, {vertex_count} vertices",
+        geometry.len()
+    ))
+}
+
 #[tauri::command]
 async fn open_file(app: tauri::AppHandle) -> Option<String> {
     use tauri_plugin_dialog::{DialogExt, FilePath};

@@ -43,7 +43,10 @@ A desktop application for opening and exploring IFC (Industry Foundation Classes
 │   ├── models/         Shared data types (IPC, entities, geometry)
 │   ├── bindings/       IfcOpenShell C++ wrapper
 │   └── state.rs        Global app state
-├── build.rs            Compiles the C++ IfcOpenShell wrapper and generates bindings
+├── build.rs            Builds the C++ IfcOpenShell wrapper via CMake and generates bindings
+├── cmake/              CMake project for the shared IfcOpenShell wrapper
+├── scripts/            Runtime library staging and release packaging scripts
+├── .github/workflows/  GitHub Actions release pipeline
 └── start.sh            Dev launcher with Wayland/KDE workarounds
 ```
 
@@ -51,15 +54,34 @@ A desktop application for opening and exploring IFC (Industry Foundation Classes
 
 - Rust 1.76+
 - Node.js (npm workspaces are used)
-- IfcOpenShell C++ libraries
-  - On Ubuntu/Debian: `sudo apt install libifcopenshell-dev`
-  - Or build IfcOpenShell from source
-  - Point the build at the installation prefix with:
-    ```bash
-    export IFCOPENSHELL_ROOT=/usr   # or your installation prefix
-    ```
-  - If Boost is not found in `/usr/include/boost`, the build falls back to a stub mode (`IFC_OPENSHELL_STUB`) with limited functionality.
-- The `tauri` CLI (`cargo install tauri-cli` or `cargo tauri` via the `cargo-tauri` binary)
+- CMake 3.20+
+- IfcOpenShell C++ SDK. The recommended way is conda-forge
+  `ifcopenshell=0.8.5` (it ships headers, static libraries and a CMake config):
+  ```bash
+  micromamba create -n ifctauri -c conda-forge \
+    python=3.12 ifcopenshell=0.8.5 "occt=*=*novtk*" \
+    cxx-compiler cmake ninja libboost-devel eigen cgal-cpp \
+    libxml2 rocksdb zstd mpfr gmp hdf5
+  micromamba activate ifctauri
+
+  # Linux
+  export IFCOPENSHELL_ROOT="$CONDA_PREFIX"
+  export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
+  ```
+  On Windows use the MSVC developer environment and point the build at the
+  conda `Library` prefix:
+  ```powershell
+  $env:IFCOPENSHELL_ROOT = "$env:CONDA_PREFIX\Library"
+  $env:CMAKE_PREFIX_PATH = "$env:CONDA_PREFIX\Library"
+  ```
+  Without `IFCOPENSHELL_ROOT` the build looks in `/usr/local` and `/usr`;
+  if no SDK is found there it falls back to the stub wrapper with limited
+  functionality. CI always requires the real SDK.
+- The Tauri CLI: `npm install --global @tauri-apps/cli@2.11.2` (provides
+  `tauri`) or `cargo install tauri-cli` (provides `cargo tauri`).
+
+On Linux, Tauri also needs the WebKitGTK 4.1/GTK3 development packages (for
+Ubuntu 22.04 the full list is in `.github/workflows/release.yml`).
 
 ## Setup
 
@@ -88,9 +110,44 @@ npm run dev          # runs `vite` inside app/
 ## Building
 
 ```bash
-cargo tauri build            # debug build -> target/debug/ifctauri
-cargo tauri build --release  # release build
+tauri build --no-bundle      # release binary in target/release/ifctauri
 ```
+
+`build.rs` compiles the C++ wrapper as a shared library
+(`libifc_wrapper.so` / `ifc_wrapper.dll`) with CMake and places it next to the
+application binary. If you use `cargo tauri`, replace `tauri` above with
+`cargo tauri`.
+
+To package the release artifacts locally on Linux (after building the binary):
+
+```bash
+scripts/stage_linux_libs.sh
+scripts/build_linux_appimage.sh
+scripts/package_linux_targz.sh
+scripts/verify_linux_appimage.sh dist/IFC24-*-linux-x86_64.AppImage
+scripts/verify_linux_targz.sh dist/IFC24-*-linux-x86_64.tar.gz
+```
+
+On Windows:
+
+```powershell
+.\scripts\stage_windows_libs.ps1
+.\scripts\package_windows.ps1
+```
+
+The headless IfcOpenShell smoke test can be run directly:
+
+```bash
+target/release/ifctauri --ifc-self-test tests/fixtures/minimal.ifc
+```
+
+## Releases
+
+Pushing a tag matching `v*` triggers `.github/workflows/release.yml`. It builds
+on Ubuntu 22.04 and Windows, stages all IfcOpenShell/OCCT runtime libraries,
+packages a Windows portable ZIP, a Linux AppImage and a Linux tar.gz, verifies
+each artifact with the headless IFC smoke test, and attaches the archives to
+the GitHub release for that tag.
 
 ## Lint & formatting
 
@@ -103,3 +160,6 @@ cargo fmt      # format the Rust code
 
 - **Blank viewer on KDE/Wayland** — run via `./start.sh`; it sets `GDK_BACKEND=x11`, `GSK_RENDERER=ng`, and `WEBKIT_DISABLE_DMABUF_RENDERER=1` to fix the `BadMatch` protocol error.
 - **`cargo` not found** — make sure the rustup toolchain is on your `PATH` (e.g. `~/.cargo/bin`).
+- **Build uses the stub** — check that `IFCOPENSHELL_ROOT` points to the conda
+  prefix (on Windows: `...\Library`) and that `IfcOpenShellConfig.cmake` exists
+  under `lib/cmake`, `lib64/cmake` or `share/cmake`.
