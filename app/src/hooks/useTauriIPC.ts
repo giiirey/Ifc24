@@ -197,6 +197,12 @@ function syncIsTauri(): boolean {
   return !!_cachedTauri;
 }
 
+function hasTauriGlobals(): boolean {
+  if (typeof window === 'undefined') return false;
+  const tauriWindow = window as any;
+  return Boolean(tauriWindow.__TAURI_INTERNALS__ || tauriWindow.__TAURI__);
+}
+
 /**
  * Generic invoke wrapper with error handling and logging
  */
@@ -209,7 +215,11 @@ async function tauriInvoke<T>(command: string, _args?: unknown): Promise<T> {
       const argsObj = typeof _args === 'object' && _args !== null ? _args as Record<string, unknown> : undefined;
       return await invoke<T>(command, argsObj);
     } catch (err) {
-      // Tauri call failed — fall through to mock
+      // In a real Tauri runtime, surface the error to the caller instead of
+      // masking it with mock data. Browser dev mode still falls back to mock.
+      if (hasTauriGlobals()) {
+        throw err;
+      }
       console.warn(`[IPC] Tauri invoke failed for "${command}":`, err);
       return mockInvoke(command, _args) as Promise<T>;
     }
@@ -236,16 +246,21 @@ async function mockInvoke(_command: string, _args?: unknown): Promise<unknown> {
   ];
 
   const args = _args as Record<string, unknown> | undefined;
+  const readEntityId = (): number | null => {
+    if (!args) return null;
+    if (typeof args.entityId === 'number') return args.entityId;
+    if (typeof args.entity_id === 'number') return args.entity_id;
+    return null;
+  };
 
   switch (_command) {
     case 'get_all_entities':
       console.log('[MOCK] get_all_entities — returning', mockEntities.length, 'entities');
       return mockEntities;
-    case 'get_entity_by_id':
-      if (args && typeof args.entity_id === 'number') {
-        return mockEntities.find(e => e.id === args.entity_id) || null;
-      }
-      return null;
+    case 'get_entity_by_id': {
+      const id = readEntityId();
+      return id !== null ? mockEntities.find(e => e.id === id) || null : null;
+    }
     case 'open_file':
       return { path: '/mock/example.ifc', entity_count: mockEntities.length, project_name: 'Mock Building' };
     case 'open_ifc_file':
@@ -273,7 +288,7 @@ async function mockInvoke(_command: string, _args?: unknown): Promise<unknown> {
         ]},
       ], expanded: false, has_geometry: true };
     case 'get_entity_property_sets': {
-      const id = args && typeof args.entity_id === 'number' ? args.entity_id : null;
+      const id = readEntityId();
       const ifcType = mockEntities.find(e => e.id === id);
       const typeStr = ifcType
         ? (typeof ifcType.ifc_type === 'string' ? ifcType.ifc_type : (ifcType.ifc_type as any).name || 'Unknown')
@@ -329,7 +344,7 @@ async function mockInvoke(_command: string, _args?: unknown): Promise<unknown> {
       ];
     }
     case 'get_entity_details': {
-      const id = args && typeof args.entity_id === 'number' ? args.entity_id : null;
+      const id = readEntityId();
       const ent = mockEntities.find(e => e.id === id) || mockEntities[4];
       const typeStr = typeof ent.ifc_type === 'string' ? ent.ifc_type : (ent.ifc_type as any).name || 'Unknown';
       const mm = { unit_type: 'LENGTHUNIT', symbol: 'mm', si_factor: 0.001, name: 'METRE', prefix: 'MILLI' };
@@ -562,11 +577,11 @@ export function useTauriIPC() {
     openFile: () => invokeWithRetry<ModelInfo>('open_ifc_file_from_dialog'),
     closeModel: () => tauriInvoke<void>('close_model'),
     getEntityCount: () => tauriInvoke<number>('get_entity_count'),
-    getEntityById: (id: number) => tauriInvoke<EntitySnapshot>('get_entity_by_id', { entity_id: id }),
-    getEntityPropertySets: (id: number) => tauriInvoke<PropertySetData[]>('get_entity_property_sets', { entity_id: id }),
-    getEntityDetails: (id: number) => tauriInvoke<EntityDetails>('get_entity_details', { entity_id: id }),
+    getEntityById: (id: number) => tauriInvoke<EntitySnapshot>('get_entity_by_id', { entityId: id }),
+    getEntityPropertySets: (id: number) => tauriInvoke<PropertySetData[]>('get_entity_property_sets', { entityId: id }),
+    getEntityDetails: (id: number) => tauriInvoke<EntityDetails>('get_entity_details', { entityId: id }),
     getHierarchyRoot: () => tauriInvoke<TreeNodeData | null>('get_hierarchy_root'),
-    getChildren: (parentId: number) => tauriInvoke<TreeNodeData[]>('get_children', { entity_id: parentId }),
+    getChildren: (parentId: number) => tauriInvoke<TreeNodeData[]>('get_children', { entityId: parentId }),
     searchEntities: (query: string) => tauriInvoke<number[]>('search_entities', { query }),
     getAllEntityIds: () => tauriInvoke<number[]>('get_all_entity_ids'),
     getAllEntities: () => tauriInvoke<EntitySnapshot[]>('get_all_entities'),
