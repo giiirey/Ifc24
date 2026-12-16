@@ -28,7 +28,41 @@ if(NOT IFC_WRAPPER_STUB)
         endif()
     endforeach()
 
-    find_package(IfcOpenShell CONFIG REQUIRED)
+    find_file(IFCOPENSHELL_CONFIG_FILE
+        NAMES IfcOpenShellConfig.cmake
+        PATHS
+            "${IFCOPENSHELL_ROOT}/lib/cmake/IfcOpenShell"
+            "${IFCOPENSHELL_ROOT}/lib64/cmake/IfcOpenShell"
+            "${IFCOPENSHELL_ROOT}/share/cmake/IfcOpenShell"
+        NO_DEFAULT_PATH
+    )
+    if(NOT IFCOPENSHELL_CONFIG_FILE)
+        message(FATAL_ERROR "IfcOpenShellConfig.cmake not found under ${IFCOPENSHELL_ROOT}")
+    endif()
+
+    # conda-forge's IfcOpenShell CMake config forces static Boost libraries
+    # even though its own packages only ship shared Boost, and it requests the
+    # removed Boost.System component with Boost >= 1.90. Patch a build-local
+    # copy of the config to use the shared Boost libraries that are actually
+    # installed in the conda environment.
+    get_filename_component(_ifc_cmake_dir "${IFCOPENSHELL_CONFIG_FILE}" DIRECTORY)
+    set(_ifc_targets_file "${_ifc_cmake_dir}/IfcOpenShellTargets.cmake")
+    file(READ "${IFCOPENSHELL_CONFIG_FILE}" _ifc_config)
+    string(REPLACE "\r\n" "\n" _ifc_config "${_ifc_config}")
+    string(REPLACE "set(Boost_USE_STATIC_LIBS ON)" "set(Boost_USE_STATIC_LIBS OFF)" _ifc_config "${_ifc_config}")
+    string(REPLACE "\n    system\n" "\n" _ifc_config "${_ifc_config}")
+    set(_ifc_targets_include "include(\"${_ifc_targets_file}\")")
+    string(REPLACE [=[include("${CMAKE_CURRENT_LIST_DIR}/IfcOpenShellTargets.cmake")]=]
+        "${_ifc_targets_include}" _ifc_config "${_ifc_config}")
+    set(_ifc_prefix_set "set(PACKAGE_PREFIX_DIR \"${IFCOPENSHELL_ROOT}\")")
+    string(REPLACE [=[get_filename_component(PACKAGE_PREFIX_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../" ABSOLUTE)]=]
+        "${_ifc_prefix_set}" _ifc_config "${_ifc_config}")
+
+    set(_ifc_patched_dir "${CMAKE_CURRENT_BINARY_DIR}/ifcopenshell_cmake")
+    file(MAKE_DIRECTORY "${_ifc_patched_dir}")
+    file(WRITE "${_ifc_patched_dir}/IfcOpenShellConfig.cmake" "${_ifc_config}")
+
+    find_package(IfcOpenShell CONFIG REQUIRED PATHS "${_ifc_patched_dir}" NO_DEFAULT_PATH)
 
     # The conda-forge IfcOpenShell CMake package embeds the feedstock build
     # paths into IfcOpenShell::OpenCASCADE_INTERFACE. Replace them with the

@@ -15,19 +15,25 @@ RUNTIME_ABS="$(realpath "$RUNTIME_DIR")"
 CONFIG_FILE="$(mktemp)"
 trap 'rm -f "$CONFIG_FILE"' EXIT
 
-cat >"$CONFIG_FILE" <<EOF
-{
-  "bundle": {
-    "linux": {
-      "appimage": {
-        "files": {
-          "/usr/lib/ifc24": "$RUNTIME_ABS"
-        }
-      }
-    }
-  }
-}
-EOF
+python3 - "$RUNTIME_ABS" "$CONFIG_FILE" <<'PY'
+import json
+import os
+import sys
+
+runtime_dir, config_file = sys.argv[1], sys.argv[2]
+files = {"/usr/lib/ifc24": runtime_dir}
+
+# Also put the conda C++ runtime next to the other bundled libraries. AppRun
+# adds usr/lib to LD_LIBRARY_PATH, so GTK/WebKit and our wrapper agree on the
+# same (newer) libstdc++ on older distributions such as Ubuntu 22.04.
+for name in ("libstdc++.so.6", "libgcc_s.so.1"):
+    path = os.path.join(runtime_dir, name)
+    if os.path.exists(path):
+        files[f"/usr/lib/{name}"] = os.path.realpath(path)
+
+with open(config_file, "w", encoding="utf-8") as handle:
+    json.dump({"bundle": {"linux": {"appimage": {"files": files}}}}, handle, indent=2)
+PY
 
 if command -v tauri >/dev/null 2>&1; then
     TAURI_CLI=(tauri)
