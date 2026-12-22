@@ -32,9 +32,10 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: app/package-lock.json
 
       - name: Install frontend dependencies
+        working-directory: app
         run: npm ci
 
       - name: Install Tauri CLI
@@ -57,6 +58,7 @@ jobs:
             wget \
             patchelf \
             libssl-dev \
+            libclang-dev \
             libgtk-3-dev \
             libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev \
