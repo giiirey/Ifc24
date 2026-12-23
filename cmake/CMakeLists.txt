@@ -46,6 +46,7 @@ if(NOT IFC_WRAPPER_STUB)
     # copy of the config to use the shared Boost libraries that are actually
     # installed in the conda environment.
     get_filename_component(_ifc_cmake_dir "${IFCOPENSHELL_CONFIG_FILE}" DIRECTORY)
+    string(REPLACE "\\" "/" _ifc_cmake_dir "${_ifc_cmake_dir}")
     set(_ifc_targets_file "${_ifc_cmake_dir}/IfcOpenShellTargets.cmake")
     file(READ "${IFCOPENSHELL_CONFIG_FILE}" _ifc_config)
     string(REPLACE "\r\n" "\n" _ifc_config "${_ifc_config}")
@@ -53,11 +54,13 @@ if(NOT IFC_WRAPPER_STUB)
     string(REPLACE "\n    system\n" "\n" _ifc_config "${_ifc_config}")
     # The conda libxml2-devel package ships headers and libraries but no CMake
     # config, so fall back to CMake's FindLibXml2 module instead of CONFIG mode.
+    string(REPLACE "find_dependency(LibXml2 CONFIG)" "find_package(LibXml2 REQUIRED MODULE)" _ifc_config "${_ifc_config}")
     string(REPLACE "find_dependency(LibXml2)" "find_package(LibXml2 REQUIRED MODULE)" _ifc_config "${_ifc_config}")
     set(_ifc_targets_include "include(\"${_ifc_targets_file}\")")
     string(REPLACE [=[include("${CMAKE_CURRENT_LIST_DIR}/IfcOpenShellTargets.cmake")]=]
         "${_ifc_targets_include}" _ifc_config "${_ifc_config}")
-    set(_ifc_prefix_set "set(PACKAGE_PREFIX_DIR \"${IFCOPENSHELL_ROOT}\")")
+    string(REPLACE "\\" "/" _ifc_root_cmake "${IFCOPENSHELL_ROOT}")
+    set(_ifc_prefix_set "set(PACKAGE_PREFIX_DIR \"${_ifc_root_cmake}\")")
     string(REPLACE [=[get_filename_component(PACKAGE_PREFIX_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../" ABSOLUTE)]=]
         "${_ifc_prefix_set}" _ifc_config "${_ifc_config}")
 
