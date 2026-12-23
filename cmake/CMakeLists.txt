@@ -51,6 +51,9 @@ if(NOT IFC_WRAPPER_STUB)
     string(REPLACE "\r\n" "\n" _ifc_config "${_ifc_config}")
     string(REPLACE "set(Boost_USE_STATIC_LIBS ON)" "set(Boost_USE_STATIC_LIBS OFF)" _ifc_config "${_ifc_config}")
     string(REPLACE "\n    system\n" "\n" _ifc_config "${_ifc_config}")
+    # The conda libxml2-devel package ships headers and libraries but no CMake
+    # config, so fall back to CMake's FindLibXml2 module instead of CONFIG mode.
+    string(REPLACE "find_dependency(LibXml2)" "find_package(LibXml2 REQUIRED MODULE)" _ifc_config "${_ifc_config}")
     set(_ifc_targets_include "include(\"${_ifc_targets_file}\")")
     string(REPLACE [=[include("${CMAKE_CURRENT_LIST_DIR}/IfcOpenShellTargets.cmake")]=]
         "${_ifc_targets_include}" _ifc_config "${_ifc_config}")

@@ -148,6 +148,16 @@ jobs:
         with:
           arch: x64
 
+      - name: Configure Rust linker (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $linker = Join-Path $env:VCToolsInstallDir "bin\Hostx64\x64\link.exe"
+          if (-not (Test-Path -LiteralPath $linker)) {
+            throw "MSVC linker not found: $linker"
+          }
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$linker" >> $env:GITHUB_ENV
+
       - name: Build release binary (Linux)
         if: runner.os == 'Linux'
         shell: bash -el {0}
