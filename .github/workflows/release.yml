@@ -36,7 +36,7 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: app
-        run: npm ci
+        run: npm ci --no-workspaces
 
       - name: Install Tauri CLI
         run: npm install --global @tauri-apps/cli@2.11.2
@@ -86,7 +86,12 @@ jobs:
             eigen
             cgal-cpp
             libxml2
+            libxml2-devel
             rocksdb
+            zlib
+            gflags
+            snappy
+            lz4-c
             zstd
             mpfr
             gmp
@@ -108,7 +113,12 @@ jobs:
             eigen
             cgal-cpp
             libxml2
+            libxml2-devel
             rocksdb
+            zlib
+            gflags
+            snappy
+            lz4-c
             zstd
             mpfr
             gmp
