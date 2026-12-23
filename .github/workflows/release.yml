@@ -216,8 +216,17 @@ jobs:
           if (-not $exe) { throw 'IFC24.exe not found in ZIP' }
           $fixture = (Resolve-Path -LiteralPath 'tests/fixtures/minimal.ifc').Path
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          & $exe.FullName --ifc-self-test $fixture
-          if ($LASTEXITCODE -ne 0) { throw "Windows self-test failed with exit code $LASTEXITCODE" }
+          $stdout = Join-Path $env:RUNNER_TEMP 'ifc24-selftest.out'
+          $stderr = Join-Path $env:RUNNER_TEMP 'ifc24-selftest.err'
+          $proc = Start-Process -FilePath $exe.FullName `
+            -ArgumentList @('--ifc-self-test', "`"$fixture`"") `
+            -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout }
+          if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr }
+          if ($proc.ExitCode -ne 0) {
+            throw "Windows self-test failed with exit code $($proc.ExitCode)"
+          }
 
       - name: Upload Linux artifacts
         if: runner.os == 'Linux'
