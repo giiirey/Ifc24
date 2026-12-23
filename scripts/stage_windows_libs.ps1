@@ -132,5 +132,19 @@ foreach ($runtimeDll in @(
     }
 }
 
+# Bundle the Universal CRT locally so the portable app does not depend on the
+# Windows version's UCRT implementation.
+$ucrtBase = Join-Path $condaBin "ucrtbase.dll"
+if (Test-Path -LiteralPath $ucrtBase -PathType Leaf) {
+    Copy-Item -LiteralPath $ucrtBase -Destination (Join-Path $OutputDir "ucrtbase.dll") -Force
+    [void]$seen.Add("ucrtbase.dll")
+}
+Get-ChildItem -LiteralPath $condaBin -Filter "api-ms-win-crt-*.dll" -File | ForEach-Object {
+    if (-not $seen.Contains($_.Name)) {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $OutputDir $_.Name) -Force
+        [void]$seen.Add($_.Name)
+    }
+}
+
 $count = (Get-ChildItem -LiteralPath $OutputDir -File -Filter "*.dll").Count
 Write-Host "Staged $count runtime DLLs in $OutputDir"

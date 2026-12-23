@@ -203,6 +203,24 @@ jobs:
         shell: pwsh
         run: ./scripts/package_windows.ps1 -Exe target/release/ifctauri.exe -RuntimeLibs runtime-libs/windows -OutputDir dist
 
+      - name: Upload Linux artifacts
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/IFC24-*-linux-x86_64.AppImage
+            dist/IFC24-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+      - name: Upload Windows artifacts
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/IFC24-*-windows-x64.zip
+          if-no-files-found: error
+
       - name: Verify Windows ZIP
         if: runner.os == 'Windows'
         shell: pwsh
@@ -225,26 +243,19 @@ jobs:
           if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout }
           if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr }
           if ($proc.ExitCode -ne 0) {
+            $loaderSource = 'using System; using System.Runtime.InteropServices; public static class NativeLoader { [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags); [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FreeLibrary(IntPtr hModule); }'
+            Add-Type -TypeDefinition $loaderSource
+            Get-ChildItem -LiteralPath $exe.DirectoryName -Filter '*.dll' | ForEach-Object {
+              $handle = [NativeLoader]::LoadLibraryEx($_.FullName, [IntPtr]::Zero, 0x00000008)
+              if ($handle -eq [IntPtr]::Zero) {
+                $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                Write-Host "Failed to load $($_.Name): Win32 error $code"
+              } else {
+                [void][NativeLoader]::FreeLibrary($handle)
+              }
+            }
             throw "Windows self-test failed with exit code $($proc.ExitCode)"
           }
-
-      - name: Upload Linux artifacts
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: |
-            dist/IFC24-*-linux-x86_64.AppImage
-            dist/IFC24-*-linux-x86_64.tar.gz
-          if-no-files-found: error
-
-      - name: Upload Windows artifacts
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: dist/IFC24-*-windows-x64.zip
-          if-no-files-found: error
 
   release:
     name: Publish GitHub release
