@@ -89,6 +89,11 @@ target_include_directories(ifc_wrapper PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/bindings"
 )
 
+if(MSVC)
+    # The cmake crate overrides CMAKE_CXX_FLAGS, so add exception handling explicitly.
+    target_compile_options(ifc_wrapper PRIVATE /EHsc)
+endif()
+
 if(IFC_WRAPPER_STUB)
     target_compile_definitions(ifc_wrapper PRIVATE IFC_OPENSHELL_STUB)
 else()

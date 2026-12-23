@@ -28,8 +28,6 @@ struct IfcModel {
     bool initialized = false;
 };
 
-extern "C" {
-
 IfcModelHandle ifc_open(const char* path) {
 #ifdef IFC_OPENSHELL_AVAILABLE
     try {
@@ -162,7 +160,7 @@ std::string argument_to_display_string(const AttributeValue& value) {
             str_value = (bool)value ? "true" : "false";
             break;
         case IfcUtil::Argument_LOGICAL: {
-            boost::logic::tribool tb = (boost::logic::tribool)value;
+            boost::logic::tribool tb = value.operator boost::logic::tribool();
             if (tb == true) {
                 str_value = "true";
             } else if (tb == false) {
@@ -2361,5 +2359,3 @@ char* ifc_extract_all_geometry(IfcModelHandle handle, int* out_len) {
     return result;
 #endif
 }
-
-} // extern "C"
