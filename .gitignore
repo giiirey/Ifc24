@@ -26,6 +26,7 @@ Thumbs.db
 desktop.ini
 
 # Tauri
+/gen
 src-tauri/target/
 src-tauri/packages/
 
