@@ -27,6 +27,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Determine release version from tag
+        shell: bash
+        run: |
+          # Tag v0.2.0 -> VERSION=0.2.0; packaging scripts use it for artifact names
+          # instead of the static version in tauri.conf.json.
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -201,7 +209,7 @@ jobs:
       - name: Package Windows ZIP
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/package_windows.ps1 -Exe target/release/ifctauri.exe -RuntimeLibs runtime-libs/windows -OutputDir dist
+        run: ./scripts/package_windows.ps1 -Version "$env:VERSION" -Exe target/release/ifctauri.exe -RuntimeLibs runtime-libs/windows -OutputDir dist
 
       - name: Upload Linux artifacts
         if: runner.os == 'Linux'
