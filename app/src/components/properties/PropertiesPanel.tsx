@@ -232,10 +232,6 @@ function PropertiesPanel({ selectedEntityId, onSelectChange, meshes }: Propertie
 
   return (
     <div className="properties-panel">
-      <div className="panel-header">
-        <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Properties</h2>
-      </div>
-
       {selectedEntityId === null ? (
         <div className="no-selection">
           <p style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '24px 16px' }}>

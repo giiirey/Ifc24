@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useModelStore } from './store/modelStore';
 import { useTauriIPC, fetchAllEntities, ModelInfo, MeshData, EntitySnapshot } from './hooks/useTauriIPC';
 import Layout from './components/Layout';
+import TopToolbar from './components/TopToolbar';
 import IfcTree from './components/tree/IfcTree';
 import Viewer3D from './components/viewer/Viewer3D';
 import PropertiesPanel from './components/properties/PropertiesPanel';
@@ -127,94 +128,80 @@ function App() {
   };
 
   return (
-    <Layout>
-      <div className="app-sidebar">
-        <div className="sidebar-header">
-          <h1 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-            IFC24
-          </h1>
-        </div>
-
-        <div style={{ padding: '8px' }}>
-          <button
-            onClick={handleLoadFile}
-            className="toolbar-button"
-            style={{ width: '100%', textAlign: 'center', cursor: 'pointer' }}
-          >
-            Open IFC File
-          </button>
-        </div>
-
-        <div className="sidebar-controls">
-          <input
-            type="text"
-            placeholder="Filter entities..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            disabled={!isModelLoaded}
-          />
-          <select
-            value={ifcTypeFilter}
-            onChange={(e) => setIfcTypeFilter(e.target.value)}
-            className="filter-select"
-            disabled={!isModelLoaded}
-          >
-            <option value="">All types</option>
-            <option value="IfcWall">IfcWall</option>
-            <option value="IfcSlab">IfcSlab</option>
-            <option value="IfcColumn">IfcColumn</option>
-            <option value="IfcBeam">IfcBeam</option>
-            <option value="IfcDoor">IfcDoor</option>
-            <option value="IfcWindow">IfcWindow</option>
-            <option value="IfcAssembly">IfcAssembly</option>
-            <option value="IfcElementAssembly">IfcElementAssembly</option>
-            <option value="IfcSpace">IfcSpace</option>
-          </select>
-        </div>
-
-        {isModelLoaded ? (
-          <IfcTree
-            treeData={store.treeNodes}
-            selectedEntityId={selectedEntityId}
-            onSelect={(id) => setSelectedEntityId(id)}
-            searchQuery={searchQuery}
-            ifcTypeFilter={ifcTypeFilter}
-            expandedIds={store.expandedIds}
-            toggleExpand={(id) => store.toggleExpand(id)}
-          />
-        ) : (
-          <div style={{ padding: '12px', color: 'var(--color-text-muted)', textAlign: 'center', fontSize: '13px' }}>
-            {store.isLoading ? 'Loading...' : 'Open an IFC file to get started'}
+    <div className="app-root">
+      <TopToolbar onOpenFile={handleLoadFile} onUpdateView={handleUpdateView} />
+      <Layout>
+        <div className="app-sidebar">
+          <div className="sidebar-controls">
+            <input
+              type="text"
+              placeholder="Filter entities..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="search-input"
+              disabled={!isModelLoaded}
+            />
+            <select
+              value={ifcTypeFilter}
+              onChange={(e) => setIfcTypeFilter(e.target.value)}
+              className="filter-select"
+              disabled={!isModelLoaded}
+            >
+              <option value="">All types</option>
+              <option value="IfcWall">IfcWall</option>
+              <option value="IfcSlab">IfcSlab</option>
+              <option value="IfcColumn">IfcColumn</option>
+              <option value="IfcBeam">IfcBeam</option>
+              <option value="IfcDoor">IfcDoor</option>
+              <option value="IfcWindow">IfcWindow</option>
+              <option value="IfcAssembly">IfcAssembly</option>
+              <option value="IfcElementAssembly">IfcElementAssembly</option>
+              <option value="IfcSpace">IfcSpace</option>
+            </select>
           </div>
-        )}
 
-        <div className="sidebar-status">
-          {isModelLoaded && store.loadedFilePath ? (
-            <span className="status-ready" style={{ fontSize: '10px', color: '#6b8e6b' }}>
-              {store.entities.size} entities loaded
-            </span>
-          ) : store.isLoading ? (
-            <span className="status-loading">Loading...</span>
+          {isModelLoaded ? (
+            <IfcTree
+              treeData={store.treeNodes}
+              selectedEntityId={selectedEntityId}
+              onSelect={(id) => setSelectedEntityId(id)}
+              searchQuery={searchQuery}
+              ifcTypeFilter={ifcTypeFilter}
+              expandedIds={store.expandedIds}
+              toggleExpand={(id) => store.toggleExpand(id)}
+            />
           ) : (
-            <span className="status-idle">Ready</span>
+            <div style={{ padding: '12px', color: 'var(--color-text-muted)', textAlign: 'center', fontSize: '13px' }}>
+              {store.isLoading ? 'Loading...' : 'Open an IFC file to get started'}
+            </div>
           )}
+
+          <div className="sidebar-status">
+            {isModelLoaded && store.loadedFilePath ? (
+              <span className="status-ready" style={{ fontSize: '10px', color: '#6b8e6b' }}>
+                {store.entities.size} entities loaded
+              </span>
+            ) : store.isLoading ? (
+              <span className="status-loading">Loading...</span>
+            ) : (
+              <span className="status-idle">Ready</span>
+            )}
+          </div>
         </div>
-      </div>
 
-      <Viewer3D
-        selectedEntityId={selectedEntityId}
-        onUpdateView={handleUpdateView}
-        onSelect={(id) => setSelectedEntityId(id)}
-      />
+        <Viewer3D
+          selectedEntityId={selectedEntityId}
+          onSelect={(id) => setSelectedEntityId(id)}
+        />
 
-      <PropertiesPanel
-        selectedEntityId={selectedEntityId}
-        onSelectChange={setSelectedEntityId}
-        entities={store.entities as Map<number, EntitySnapshot>}
-        meshes={store.meshes}
-      />
-    </Layout>
+        <PropertiesPanel
+          selectedEntityId={selectedEntityId}
+          onSelectChange={setSelectedEntityId}
+          entities={store.entities as Map<number, EntitySnapshot>}
+          meshes={store.meshes}
+        />
+      </Layout>
+    </div>
   );
 }
 

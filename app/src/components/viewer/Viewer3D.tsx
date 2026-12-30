@@ -6,7 +6,6 @@ import * as THREE from 'three';
 
 interface Viewer3DProps {
   selectedEntityId: number | null;
-  onUpdateView: () => void;
   // Called when an element is clicked in the viewport; selecting through the
   // store also expands and highlights the node in the tree.
   onSelect: (id: number | null) => void;
@@ -26,7 +25,7 @@ interface RenderMesh {
   normals: number[];
 }
 
-function Viewer3D({ selectedEntityId, onUpdateView, onSelect }: Viewer3DProps) {
+function Viewer3D({ selectedEntityId, onSelect }: Viewer3DProps) {
   const meshes = useModelStore(state => state.meshes);
   const entities = useModelStore(state => state.entities);
   const dimOpacity = useModelStore(state => state.dimOpacity);
@@ -122,20 +121,6 @@ function Viewer3D({ selectedEntityId, onUpdateView, onSelect }: Viewer3DProps) {
 
   return (
     <div className="viewer-container">
-      <div className="viewer-toolbar">
-        <span className="toolbar-label">3D Viewport</span>
-        <div className="toolbar-actions">
-          <button
-            type="button"
-            className="toolbar-button"
-            onClick={onUpdateView}
-            title="Clear the selection and restore the original transparency"
-          >
-            Update view
-          </button>
-        </div>
-      </div>
-
       <div className="viewer-status">
         {hasGeometry ? (
           <span style={{ fontSize: '12px', color: '#6b8e6b' }}>
